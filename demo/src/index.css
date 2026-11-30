@@ -2,23 +2,79 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * The palette is neutral on purpose: colour is reserved for what a run did (ok, warn, bad)
+ * and for syntax, so the interface itself never competes with the code.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --sunken: #f4f4f4;
+  --line: #ebebeb;
+  --line-strong: #d4d4d4;
+  --fg: #171717;
+  --fg-2: #5c5c5c;
+  --fg-3: #757575;
+
+  --ok: #18794e;
+  --warn: #9a5b00;
+  --bad: #c62f2a;
+
+  --syn-string: #1f7a4a;
+  --syn-constant: #8a3fc0;
+  --syn-function: #1d5fd1;
+  --syn-comment: #8c8c8c;
+
+  --selection: #dce6ff;
+  --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111111;
+    --surface: #181818;
+    --sunken: #1f1f1f;
+    --line: #262626;
+    --line-strong: #3a3a3a;
+    --fg: #ededed;
+    --fg-2: #a3a3a3;
+    --fg-3: #858585;
+
+    --ok: #4cc38a;
+    --warn: #e2a336;
+    --bad: #ff6b62;
+
+    --syn-string: #7ccf9e;
+    --syn-constant: #c99bf0;
+    --syn-function: #7fb0ff;
+    --syn-comment: #7a7a7a;
+
+    --selection: #2a3a66;
+    --shadow-raised: 0 0 0 1px var(--line);
+  }
+}
+
 @layer base {
   html {
-    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-paper text-ink font-sans;
+    @apply bg-bg font-sans text-fg;
     min-width: 320px;
   }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
   ::selection {
-    background: #f2b84b;
-    color: #0e1f22;
+    background: var(--selection);
   }
   :focus-visible {
-    outline: 2px solid #f2b84b;
+    outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
   .cm-editor :focus-visible {
@@ -26,34 +82,16 @@
   }
 }
 
+@layer components {
+  .link {
+    @apply text-fg underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-fg;
+  }
+}
+
 @layer utilities {
-  .font-display {
-    font-variation-settings: "opsz" 96;
-    letter-spacing: -0.02em;
-  }
-  .stagger > * {
-    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .stagger > *:nth-child(2) {
-    animation-delay: 60ms;
-  }
-  .stagger > *:nth-child(3) {
-    animation-delay: 120ms;
-  }
-  .stagger > *:nth-child(4) {
-    animation-delay: 180ms;
-  }
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #245459 transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar {
-    height: 8px;
-    width: 8px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: #245459;
-    border-radius: 8px;
+    scrollbar-color: var(--line-strong) transparent;
   }
 }
 
@@ -61,8 +99,6 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

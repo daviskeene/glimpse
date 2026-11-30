@@ -8,14 +8,13 @@ export function CopyButton({ text, className, label = "Copy" }: { text: string; 
     <button
       type="button"
       onClick={copy}
-      aria-label={copied ? "Copied" : label}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border border-petrol-line px-2 py-1 font-mono text-[11px] text-mist transition-colors hover:border-mist hover:text-white",
+        "inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] text-fg-2 transition-colors hover:text-fg",
         className,
       )}
     >
-      {copied ? <Check className="h-3 w-3 text-mint" /> : <Copy className="h-3 w-3" />}
-      {copied ? "copied" : label}
+      {copied ? <Check className="h-3 w-3 text-ok" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
+      {copied ? "Copied" : label}
     </button>
   );
 }
@@ -30,12 +29,16 @@ export default function CodeBlock({
   className?: string;
 }) {
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-petrol-line bg-petrol text-[13px]", className)}>
-      <div className="flex items-center justify-between border-b border-petrol-line/70 px-3 py-1.5">
-        <span className="font-mono text-[11px] text-mist">{title ?? ""}</span>
-        <CopyButton text={code} />
-      </div>
-      <pre className="scrollbar-thin overflow-x-auto px-4 py-3 font-mono leading-relaxed text-[#E6EEEC]">
+    <div className={cn("relative rounded-lg bg-sunken text-[13px]", className)}>
+      <CopyButton text={code} className="absolute right-2 top-2 bg-sunken" />
+      {title && <p className="px-4 pt-3 text-[12px] text-fg-3">{title}</p>}
+      <pre
+        className={cn(
+          "scrollbar-thin overflow-x-auto px-4 pb-3 font-mono leading-relaxed text-fg",
+          // Without a title row, narrow screens need the first line to start below the copy button.
+          title ? "pt-2" : "pt-10 sm:pt-3",
+        )}
+      >
         <code>{code}</code>
       </pre>
     </div>

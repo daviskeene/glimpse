@@ -7,27 +7,31 @@ export default function Layout({ children }: { children: ReactNode }) {
     <HealthProvider>
       <div className="flex min-h-screen flex-col">
         <Header />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-6 sm:pt-12">{children}</main>
-        <footer className="border-t border-paper-line/70">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-ink-mute sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p>
-              Glimpse is open source under the MIT license.{" "}
-              <a
-                className="underline decoration-paper-line underline-offset-2 hover:text-ink"
-                href="https://github.com/daviskeene/glimpse"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Source, issues and the security model are on GitHub.
-              </a>
-            </p>
-            <p className="font-mono">
-              built by{" "}
-              <a className="hover:text-ink" href="https://daviskeene.com" target="_blank" rel="noopener noreferrer">
-                Davis Keene
-              </a>
-            </p>
-          </div>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-24 pt-10 sm:pt-16">{children}</main>
+        <footer className="mx-auto flex w-full max-w-5xl flex-col gap-1 px-5 py-8 text-[13px] text-fg-3 sm:flex-row sm:justify-between">
+          <p>
+            Glimpse is open source under the MIT license, and the{" "}
+            <a
+              className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-fg"
+              href="https://github.com/daviskeene/glimpse"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              source is on GitHub
+            </a>
+            .
+          </p>
+          <p>
+            Built by{" "}
+            <a
+              className="transition-colors hover:text-fg"
+              href="https://daviskeene.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Davis Keene
+            </a>
+          </p>
         </footer>
       </div>
     </HealthProvider>
