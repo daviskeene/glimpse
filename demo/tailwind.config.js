@@ -3,51 +3,31 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      // Every colour is a CSS variable defined in src/index.css, where the light and dark
+      // values live side by side.
       colors: {
-        paper: {
-          DEFAULT: "#E4EAE7",
-          deep: "#D5DDD9",
-          line: "#C2CCC8",
+        bg: "var(--bg)",
+        surface: "var(--surface)",
+        sunken: "var(--sunken)",
+        line: {
+          DEFAULT: "var(--line)",
+          strong: "var(--line-strong)",
         },
-        ink: {
-          DEFAULT: "#0E1F22",
-          soft: "#3F5559",
-          mute: "#6B7F82",
+        fg: {
+          DEFAULT: "var(--fg)",
+          2: "var(--fg-2)",
+          3: "var(--fg-3)",
         },
-        petrol: {
-          DEFAULT: "#0F2A2E",
-          2: "#143539",
-          3: "#1B4247",
-          line: "#245459",
-        },
-        mist: "#9DB4B0",
-        amber: {
-          DEFAULT: "#F2B84B",
-          deep: "#D99A1E",
-        },
-        mint: "#7FD1AE",
-        coral: "#FF8F70",
-        sky: "#8FD3F4",
-        lilac: "#C9B8FF",
+        ok: "var(--ok)",
+        warn: "var(--warn)",
+        bad: "var(--bad)",
       },
       fontFamily: {
-        display: ['"Bricolage Grotesque"', '"IBM Plex Sans"', "system-ui", "sans-serif"],
-        sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sans: ['"Instrument Sans"', "system-ui", "sans-serif"],
+        mono: ['"Geist Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
-      keyframes: {
-        sweep: {
-          "0%": { transform: "translateX(-100%)" },
-          "100%": { transform: "translateX(100%)" },
-        },
-        rise: {
-          from: { opacity: "0", transform: "translateY(8px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
-      },
-      animation: {
-        sweep: "sweep 1.1s cubic-bezier(.4,0,.2,1) infinite",
-        rise: "rise .5s cubic-bezier(.2,.7,.2,1) both",
+      boxShadow: {
+        raised: "var(--shadow-raised)",
       },
     },
   },

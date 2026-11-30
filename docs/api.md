@@ -28,7 +28,8 @@ Every non-2xx response has the shape
 | 401 | `unauthorized` | see Authentication |
 | 404 | `not_found` | |
 | 411 | `length_required` | `POST` without a `Content-Length` header (chunked bodies are not accepted) |
-| 413 | `code_too_large` / `stdin_too_large` / `payload_too_large` | limits are configurable server-side (default 64 KiB each) |
+| 413 | `code_too_large` / `stdin_too_large` / `files_too_large` / `payload_too_large` | limits are configurable server-side (default 64 KiB each; files 256 KiB in total) |
+| 422 | `invalid_files` | a file path is not a plain relative path, repeats, or collides with the program itself |
 | 422 | `validation_error` | `details` is a list of `{loc, msg, type}` |
 | 429 | `rate_limited` | per-client or (message says so) global limit; `Retry-After` header in seconds |
 | 500 | `runner_error` / `internal_error` | |
@@ -57,6 +58,7 @@ Request body:
 | `language` | string | yes | id or alias, case-insensitive (see `GET /v1/languages`) |
 | `code` | string | yes | non-empty, ≤ `GLIMPSE_MAX_CODE_BYTES` (64 KiB) |
 | `stdin` | string | no | ≤ `GLIMPSE_MAX_STDIN_BYTES` (64 KiB); made available on standard input |
+| `files` | array of `{path, content}` | no | Extra text files written next to the program before it runs: modules it imports, headers it includes, data it reads. Paths are relative, `/`-separated, at most 8 levels deep, made of letters, digits, `.`, `_` and `-` with no leading `.` or `-`. At most `GLIMPSE_MAX_FILES` (64) files and `GLIMPSE_MAX_FILES_BYTES` (256 KiB) in total. `code` stays the entry point and keeps its usual file name; only that file is passed to the compiler, so extra C or Go source files are not built in. |
 | `timeout_s` | number | no | ≥ 1; clamped to the server's `GLIMPSE_MAX_TIMEOUT_S` (default 30); default `GLIMPSE_DEFAULT_TIMEOUT_S` (10) |
 
 Unknown fields are rejected (`422`).
@@ -133,7 +135,7 @@ program that reads one line from stdin. `version` is `null` if the backend canno
 
 ```json
 {"status": "ok", "runner": "docker", "version": "1.0.0",
- "details": {"image": "glimpse-sandbox", "pool_ready": 4, "pool_size": 4, "in_flight": 0,
+ "details": {"image": "glimpse-sandbox", "runtime": "runc", "pool_ready": 4, "pool_size": 4, "in_flight": 0,
              "queued": 0, "max_concurrency": 4, "queue_size": 16, "queue_timeout_s": 2.0,
              "limits": {"memory_mb": 512, "cpus": 1.0, "pids": 128, "tmpfs_mb": 64, "network": "none"}}}
 ```

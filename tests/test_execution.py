@@ -231,3 +231,38 @@ def test_result_to_dict_round_trip() -> None:
         "truncated",
         "compile_stderr",
     }
+
+
+def test_extra_files_are_importable_and_readable() -> None:
+    result = execute_local(
+        PY,
+        "from pkg.util import shout\nprint(shout(open('data/in.txt').read()))",
+        files={
+            "pkg/__init__.py": "",
+            "pkg/util.py": "def shout(s):\n    return s.strip().upper()\n",
+            "data/in.txt": "hello\r\n",
+        },
+        timeout_s=10,
+    )
+    assert result.ok, result.stderr
+    assert result.stdout == "HELLO\n"
+
+
+def test_extra_files_keep_their_bytes() -> None:
+    result = execute_local(
+        PY,
+        "print(repr(open('in.txt', newline='').read()))",
+        files={"in.txt": "a\r\nb"},
+        timeout_s=10,
+    )
+    assert result.stdout == "'a\\r\\nb'\n"
+
+
+@pytest.mark.parametrize(
+    "path", ["../escape.py", "/abs.py", "a//b.py", ".hidden", "main.py", "stdin"]
+)
+def test_extra_files_reject_unusable_paths(path: str) -> None:
+    from glimpse.source import SourceFileError
+
+    with pytest.raises(SourceFileError):
+        execute_local(PY, "print(1)", files={path: "x"}, timeout_s=10)

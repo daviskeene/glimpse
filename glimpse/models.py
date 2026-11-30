@@ -7,6 +7,18 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class SourceFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(
+        min_length=1,
+        max_length=255,
+        description="Relative path inside the working directory, e.g. `utils.py` or `data/in.csv`.",
+        examples=["utils.py"],
+    )
+    content: str = Field(description="Text content of the file, written as-is.")
+
+
 class ExecuteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -16,6 +28,13 @@ class ExecuteRequest(BaseModel):
     )
     code: str = Field(min_length=1, description="Source code to run.", examples=["print(input())"])
     stdin: str = Field(default="", description="Data made available on standard input.")
+    files: list[SourceFile] = Field(
+        default_factory=list,
+        description=(
+            "Extra text files written next to the program before it runs: modules it "
+            "imports, headers it includes, data it reads. `code` is still the entry point."
+        ),
+    )
     timeout_s: float | None = Field(
         default=None,
         ge=1,

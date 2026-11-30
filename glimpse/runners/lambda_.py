@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from ..config import Settings
@@ -48,12 +49,19 @@ class LambdaRunner(Runner):
         return boto3.client("lambda", region_name=self.settings.aws_region, config=config)
 
     async def execute(
-        self, language: Language, code: str, *, stdin: str, timeout_s: float
+        self,
+        language: Language,
+        code: str,
+        *,
+        stdin: str,
+        timeout_s: float,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
         payload = {
             "language": language.id,
             "code": code,
             "stdin": stdin,
+            "files": dict(files or {}),
             "timeout_s": timeout_s,
             "max_output_bytes": self.settings.max_output_bytes,
         }

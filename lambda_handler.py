@@ -3,7 +3,8 @@
 Event shapes:
 
 * ``{"language": "python", "code": "...", "stdin": "", "timeout_s": 10}`` ->
-  an ``ExecutionResult`` dict (same shape as ``POST /v1/execute``).
+  an ``ExecutionResult`` dict (same shape as ``POST /v1/execute``). An optional ``files``
+  mapping of path to text is written next to the program first.
 * ``{"action": "versions"}`` -> ``{"versions": {"python": "Python 3.12.x", ...}}``
 * ``{"action": "ping"}`` -> ``{"ok": true}``
 
@@ -18,6 +19,7 @@ from typing import Any
 
 from glimpse import languages
 from glimpse.execution import DEFAULT_MAX_OUTPUT_BYTES, execute_local
+from glimpse.source import SourceFileError
 
 MAX_TIMEOUT_S = 30.0
 
@@ -60,6 +62,16 @@ def handler(event: dict[str, Any], context: object = None) -> dict[str, Any]:
             "error": {"code": "validation_error", "message": "`code` must be a non-empty string"}
         }
     stdin = event.get("stdin") or ""
+    files = event.get("files") or {}
+    if not isinstance(files, dict) or not all(
+        isinstance(path, str) and isinstance(content, str) for path, content in files.items()
+    ):
+        return {
+            "error": {
+                "code": "validation_error",
+                "message": "`files` must map paths to text content",
+            }
+        }
     try:
         timeout_s = float(event.get("timeout_s") or 10.0)
     except (TypeError, ValueError):
@@ -67,13 +79,17 @@ def handler(event: dict[str, Any], context: object = None) -> dict[str, Any]:
     timeout_s = max(1.0, min(timeout_s, MAX_TIMEOUT_S))
     max_output = int(event.get("max_output_bytes") or DEFAULT_MAX_OUTPUT_BYTES)
 
-    result = execute_local(
-        language,
-        code,
-        stdin=str(stdin),
-        timeout_s=timeout_s,
-        max_output_bytes=max_output,
-    )
+    try:
+        result = execute_local(
+            language,
+            code,
+            stdin=str(stdin),
+            files=files,
+            timeout_s=timeout_s,
+            max_output_bytes=max_output,
+        )
+    except SourceFileError as exc:
+        return {"error": {"code": "invalid_files", "message": str(exc)}}
     return result.to_dict()
 
 

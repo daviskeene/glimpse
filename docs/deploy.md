@@ -108,8 +108,9 @@ curl -s https://api.glimpse.daviskeene.com/v1/execute -H 'content-type: applicat
 
 What this setup deliberately accepts: containers share the VM's kernel, so a kernel
 exploit gets an attacker this throwaway VM and nothing else (see
-[security.md](security.md)). If that is not acceptable for you, use the Lambda backend
-below.
+[security.md](security.md)). If that is not acceptable for you, run the sandboxes under
+gVisor with `GLIMPSE_SANDBOX_RUNTIME=runsc` ([security.md](security.md#running-sandboxes-under-gvisor))
+or use the Lambda backend below.
 
 ## 2. AWS Lambda backend
 

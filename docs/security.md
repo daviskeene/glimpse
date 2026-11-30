@@ -34,6 +34,7 @@ settings (`glimpse/runners/docker.py::_create_container`):
 | Output | 64 KiB per stream, hard kill after 4× that | a flood cannot exhaust API memory or the daemon |
 | Input | 64 KiB code, 64 KiB stdin, 1–30 s timeout | bounded work per request |
 | Concurrency | `sandbox_max_concurrency`, `503 + Retry-After` beyond it | back-pressure instead of queueing forever |
+| Kernel isolation (optional) | `GLIMPSE_SANDBOX_RUNTIME=runsc` runs every sandbox under [gVisor](https://gvisor.dev) | system calls are served by gVisor's user-space kernel instead of the host kernel, so a host kernel bug is much harder to reach |
 | Seccomp / AppArmor | Docker defaults | the default seccomp profile blocks ~40 syscalls; a custom profile is not applied |
 | Image contents | toolchains only; no app code, config or secrets; built from `sandbox/` with its own context | there is nothing worth exfiltrating inside |
 | Leak sweeping | containers labelled `glimpse.sandbox=1`; swept on start/stop | a crashed API cannot leave sandboxes running |
@@ -41,11 +42,29 @@ settings (`glimpse/runners/docker.py::_create_container`):
 `tests/test_docker.py` exercises each of these (memory bomb, fork bomb, network,
 filesystem, capabilities, timeouts, output floods, concurrency, leak check).
 
+### Running sandboxes under gVisor
+
+With the default runtime the sandbox's system calls go straight to the host kernel. gVisor's
+`runsc` runtime puts a user-space kernel in between: the code talks to gVisor, and gVisor
+makes a much smaller set of calls to the host. Every other control in the table above still
+applies.
+
+1. Install `runsc` on the Docker host and register it with the daemon, following
+   [gVisor's Docker guide](https://gvisor.dev/docs/user_guide/install/). On Debian or Ubuntu
+   that ends with `sudo runsc install && sudo systemctl restart docker`.
+2. Set `GLIMPSE_SANDBOX_RUNTIME=runsc` and restart Glimpse. It refuses to start if the
+   daemon does not list that runtime, and `GET /health` reports the runtime in use.
+
+gVisor needs Linux on the Docker host; Docker Desktop on macOS and Windows does not offer
+it. Expect sandboxes to start more slowly and file-heavy work such as compiling to take
+longer, so measure with your own workload before enabling it on a busy instance. The same
+setting accepts any other runtime the daemon knows, for example Kata Containers.
+
 ### What the Docker runner does *not* protect against
 
-- **Kernel exploits.** Containers share the host kernel. A container escape via a kernel
-  bug is out of scope; use gVisor / Kata / Firecracker (or the Lambda backend) if your
-  threat model includes it.
+- **Kernel exploits, with the default runtime.** Containers started by `runc` share the
+  host kernel, so a container escape via a kernel bug is out of scope. If your threat model
+  includes it, set `GLIMPSE_SANDBOX_RUNTIME=runsc` (see below) or use the Lambda backend.
 - **The Docker socket.** With `GLIMPSE_RUNNER=docker` the API process talks to the daemon,
   which is root-equivalent on the host. Anyone who can execute code *in the API process*
   (not in a sandbox) owns the host. Keep the API image minimal and do not expose the socket

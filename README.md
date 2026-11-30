@@ -57,6 +57,7 @@ Full reference: [docs/api.md](docs/api.md) (or `/docs` on a running server).
 | `language`  | string | id or Markdown-fence alias: `python`/`py`, `javascript`/`js`, `typescript`/`ts`, `bash`/`sh`, `c`, `cpp`/`c++`, `rust`/`rs`, `go`, `java`, `kotlin`/`kt` |
 | `code`      | string | ≤ 64 KiB. BOM/CRLF are normalised; Java package declarations are removed and files are named after the public class; Go's package clause is rewritten to `main`. |
 | `stdin`     | string | optional, ≤ 64 KiB                                                    |
+| `files`     | array  | optional `{path, content}` text files written next to the program (modules, headers, data); ≤ 64 files, ≤ 256 KiB in total. `code` stays the entry point. |
 | `timeout_s` | number | optional, ≥ 1, clamped to the server's max (default 30); wall-clock limit for the run phase (default 10) |
 
 Response (`200`):
@@ -81,7 +82,8 @@ Only failures *of the service* use error status codes, always shaped as
 | 400    | `unsupported_language`              | unknown language id/alias (message lists them)   |
 | 401    | `unauthorized`                      | API keys are configured and none/invalid given   |
 | 411    | `length_required`                   | `POST` without a `Content-Length` header         |
-| 413    | `code_too_large`, `stdin_too_large`, `payload_too_large` | size limits                 |
+| 413    | `code_too_large`, `stdin_too_large`, `files_too_large`, `payload_too_large` | size limits |
+| 422    | `invalid_files`                                          | a file path that cannot be used |
 | 422    | `validation_error`                  | malformed request (`details` lists the fields)   |
 | 429    | `rate_limited`                      | per-client limit hit; honour `Retry-After`       |
 | 503    | `no_capacity`                       | all sandboxes busy; honour `Retry-After`         |
@@ -148,7 +150,30 @@ Everything is a `GLIMPSE_*` environment variable (or a `.env` file — see
 | `GLIMPSE_SANDBOX_MAX_CONCURRENCY` | `4`              | executions in flight at once (≈ host vCPUs)    |
 | `GLIMPSE_SANDBOX_QUEUE_TIMEOUT_S` / `QUEUE_SIZE` | `2` / `16` | how long / how many requests wait for a free slot before `503` |
 | `GLIMPSE_SANDBOX_MEMORY_MB` / `CPUS` / `PIDS_LIMIT` | `512` / `1.0` / `128` | per-sandbox limits    |
+| `GLIMPSE_SANDBOX_RUNTIME`         | Docker's default | set to `runsc` to run sandboxes under gVisor, so they do not share the host kernel ([security.md](docs/security.md)) |
 | `GLIMPSE_LAMBDA_FUNCTION_NAME`    | —                | required for the `lambda` runner               |
+
+## Clients
+
+**JavaScript / TypeScript** — two packages live in [`packages/`](packages/):
+[`@glimpse-run/client`](packages/client) is a zero-dependency typed client for browsers,
+Node 18+, Bun, Deno and edge runtimes; [`@glimpse-run/react`](packages/react) adds
+`GlimpseProvider`, `useRun`, `useLanguages` and `useHealth`. The demo site is built on both.
+
+```ts
+import { createClient, isSuccess } from "@glimpse-run/client";
+
+const glimpse = createClient({ baseUrl: "https://api.glimpse.daviskeene.com" });
+const run = await glimpse.execute({ language: "py", code: "print(input()[::-1])", stdin: "glimpse" });
+run.stdout;        // "espmilg\n"  — program failures are results too; see isSuccess(run)
+run.meta.timing;   // server-side phases from the Server-Timing header
+```
+
+Workspace commands, from the repository root: `npm ci`, `npm run build`, `npm test`
+(set `GLIMPSE_TEST_URL` to also run the client's integration tests against a live server).
+
+**Python** — `glimpse.client.GlimpseClient` / `AsyncGlimpseClient` and the `glimpse` CLI
+(see below), installable from this repository with `uv sync`.
 
 ## Development
 

@@ -103,3 +103,54 @@ def test_prepare_go_rewrites_package() -> None:
 def test_prepare_other_languages_untouched() -> None:
     prepared = source.prepare(BY_ID["python"], "﻿print('hi')\r\n")
     assert prepared == source.PreparedSource("main.py", "print('hi')\n", "main")
+
+
+def test_check_file_path_accepts_plain_relative_paths() -> None:
+    from glimpse.source import check_file_path
+
+    for path in ("util.py", "pkg/util.py", "data/2024-01/in_1.csv", "Makefile"):
+        check_file_path(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "",
+        "..",
+        "a/../b",
+        "/etc/passwd",
+        "a\\b",
+        "a b.py",
+        "-rf",
+        ".env",
+        "a/.git/x",
+        "x" * 256,
+        "/".join("d" * 1 for _ in range(9)),
+    ],
+)
+def test_check_file_path_rejects_everything_else(path: str) -> None:
+    from glimpse.source import SourceFileError, check_file_path
+
+    with pytest.raises(SourceFileError):
+        check_file_path(path)
+
+
+def test_prepare_files_guards_the_run_s_own_files() -> None:
+    from glimpse.languages import BY_ID
+    from glimpse.source import SourceFileError, prepare, prepare_files
+
+    java = BY_ID["java"]
+    prepared = prepare(java, "public class Solution { }")
+    assert prepare_files(java, prepared, {"Helper.java": "class Helper {}"}) == {
+        "Helper.java": "class Helper {}"
+    }
+    for path in ("Solution.java", "Solution.java/x", "stdin", "stdin/x"):
+        with pytest.raises(SourceFileError):
+            prepare_files(java, prepared, {path: ""})
+    c = BY_ID["c"]
+    with pytest.raises(SourceFileError):
+        prepare_files(c, prepare(c, "int main(){}"), {"main": ""})
+    with pytest.raises(SourceFileError):
+        prepare_files(c, prepare(c, "int main(){}"), {"main/x": ""})
+    with pytest.raises(SourceFileError):
+        prepare_files(c, prepare(c, "int main(){}"), {"lib": "", "lib/x.h": ""})

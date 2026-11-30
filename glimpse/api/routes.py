@@ -19,6 +19,7 @@ from ..models import (
     LanguageInfo,
 )
 from ..runners import Runner
+from ..source import SourceFileError, prepare, prepare_files
 from .errors import APIError, error_response
 from .security import enforce_rate_limit, require_api_key
 
@@ -30,8 +31,8 @@ _ERR = {"model": ErrorResponse}
 EXECUTE_RESPONSES: dict[int | str, dict[str, Any]] = {
     400: {**_ERR, "description": "Unsupported language"},
     401: {**_ERR, "description": "Missing or invalid API key (only when keys are configured)"},
-    413: {**_ERR, "description": "`code` or `stdin` exceeds the configured size limit"},
-    422: {**_ERR, "description": "Request validation failed"},
+    413: {**_ERR, "description": "`code`, `stdin` or `files` exceeds the configured size limit"},
+    422: {**_ERR, "description": "Request validation failed, or a file path cannot be used"},
     429: {**_ERR, "description": "Rate limit exceeded; see `Retry-After`"},
     500: {**_ERR, "description": "The execution backend failed"},
     503: {**_ERR, "description": "No sandbox capacity right now; see `Retry-After`"},
@@ -142,10 +143,31 @@ async def execute(body: ExecuteRequest, request: Request, response: Response) ->
             "stdin_too_large",
             f"stdin is {stdin_bytes} bytes; the limit is {settings.max_stdin_bytes} bytes",
         )
+    files = {item.path: item.content for item in body.files}
+    if len(files) != len(body.files):
+        raise APIError(422, "invalid_files", "two files share the same path")
+    if len(files) > settings.max_files:
+        raise APIError(
+            413, "files_too_large", f"{len(files)} files sent; the limit is {settings.max_files}"
+        )
+    files_bytes = sum(len(content.encode("utf-8")) for content in files.values())
+    if files_bytes > settings.max_files_bytes:
+        raise APIError(
+            413,
+            "files_too_large",
+            f"files total {files_bytes} bytes; the limit is {settings.max_files_bytes} bytes",
+        )
+    try:
+        # Checked here so a bad path is the caller's error, not a backend failure.
+        prepare_files(language, prepare(language, body.code), files)
+    except SourceFileError as exc:
+        raise APIError(422, "invalid_files", str(exc)) from exc
     timeout_s = settings.clamp_timeout(body.timeout_s)
 
     started = time.monotonic()
-    result = await runner.execute(language, body.code, stdin=body.stdin, timeout_s=timeout_s)
+    result = await runner.execute(
+        language, body.code, stdin=body.stdin, timeout_s=timeout_s, files=files
+    )
     total_ms = int((time.monotonic() - started) * 1000)
     response.headers["Server-Timing"] = server_timing({**result.timings, "total": total_ms})
     log.info(
