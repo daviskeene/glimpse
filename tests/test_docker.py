@@ -151,6 +151,33 @@ async def test_go_non_main_package(runner: DockerRunner) -> None:
     assert result.stdout == "rewritten\n"
 
 
+async def test_go_full_stdlib_cache(runner: DockerRunner) -> None:
+    """Packages with cgo variants (net, net/http) must hit the pre-warmed CGO_ENABLED=0 cache."""
+    code = (
+        "package main\n"
+        'import ("fmt"; "net/http"; "net/http/httptest")\n'
+        "func main() {\n"
+        "  rec := httptest.NewRecorder()\n"
+        "  h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {\n"
+        '    fmt.Fprint(w, "cached")\n'
+        "  })\n"
+        '  h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))\n'
+        "  fmt.Println(rec.Body.String())\n"
+        "}\n"
+    )
+    result = await runner.execute(BY_ID["go"], code, stdin="", timeout_s=10)
+    assert result.ok, result
+    assert result.stdout == "cached\n"
+
+
+async def test_kotlin_package(runner: DockerRunner) -> None:
+    """Thin-jar compilation must preserve Main-Class for packaged Kotlin files."""
+    code = 'package demo\nfun main() { println("pkg ok") }\n'
+    result = await runner.execute(BY_ID["kotlin"], code, stdin="", timeout_s=10)
+    assert result.ok, result
+    assert result.stdout == "pkg ok\n"
+
+
 async def test_bom_and_crlf_are_normalised(runner: DockerRunner) -> None:
     java = (
         "\ufeffpublic class Main {\r\n"
@@ -395,6 +422,31 @@ async def test_go_cache_trim_file_is_writable(runner: DockerRunner) -> None:
         timeout_s=10,
     )
     assert result.stdout == "/tmp/glimpse-gocache-trim.txt\nok\n", result
+
+
+async def test_jvm_cds_archives_load(runner: DockerRunner) -> None:
+    """Both compiler CDS archives must map cleanly under the sandbox limits (-Xshare:on)."""
+    script = """
+set -e
+cat > /work/CdsCheck.java <<'EOF'
+public class CdsCheck { public static void main(String[] a) {} }
+EOF
+javac -J-XX:-UsePerfData -J-XX:+UseSerialGC -J-XX:TieredStopAtLevel=1 -J-Xmx256m \
+  -J-XX:+UnlockDiagnosticVMOptions -J-XX:ArchiveRelocationMode=0 \
+  -J-Xshare:on -J-XX:SharedArchiveFile=/opt/javac.jsa -proc:none -d /work /work/CdsCheck.java
+cat > /work/cds_check.kt <<'EOF'
+fun main() {}
+EOF
+java -XX:-UsePerfData -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xmx384m -Xss2m \
+  -XX:+UnlockDiagnosticVMOptions -XX:ArchiveRelocationMode=0 \
+  -Xshare:on -XX:SharedArchiveFile=/opt/kotlinc.jsa \
+  -cp /opt/kotlinc/lib/kotlin-compiler.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+  -nowarn -no-reflect -d /work/cds_check.jar /work/cds_check.kt
+echo cds-ok
+"""
+    result = await runner.execute(BY_ID["bash"], script, stdin="", timeout_s=20)
+    assert result.ok, result
+    assert result.stdout == "cds-ok\n"
 
 
 async def test_health_and_versions(runner: DockerRunner) -> None:
