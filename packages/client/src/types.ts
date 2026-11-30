@@ -91,6 +91,8 @@ export interface Health {
   version: string;
   details: {
     image?: string;
+    /** The OCI runtime sandboxes use, e.g. `runc` or `runsc` (gVisor). */
+    runtime?: string;
     pool_ready?: number;
     pool_size?: number;
     in_flight?: number;

@@ -150,6 +150,7 @@ Everything is a `GLIMPSE_*` environment variable (or a `.env` file — see
 | `GLIMPSE_SANDBOX_MAX_CONCURRENCY` | `4`              | executions in flight at once (≈ host vCPUs)    |
 | `GLIMPSE_SANDBOX_QUEUE_TIMEOUT_S` / `QUEUE_SIZE` | `2` / `16` | how long / how many requests wait for a free slot before `503` |
 | `GLIMPSE_SANDBOX_MEMORY_MB` / `CPUS` / `PIDS_LIMIT` | `512` / `1.0` / `128` | per-sandbox limits    |
+| `GLIMPSE_SANDBOX_RUNTIME`         | Docker's default | set to `runsc` to run sandboxes under gVisor, so they do not share the host kernel ([security.md](docs/security.md)) |
 | `GLIMPSE_LAMBDA_FUNCTION_NAME`    | —                | required for the `lambda` runner               |
 
 ## Clients

@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     sandbox_pids_limit: int = 128
     sandbox_tmpfs_mb: int = 64
     sandbox_user: str = "sandbox"
+    sandbox_runtime: str | None = None
+    """OCI runtime for sandbox containers, as registered with the Docker daemon. Unset uses
+    the daemon's default (``runc``, which shares the host kernel). ``runsc`` runs each
+    sandbox under gVisor, whose user-space kernel stands between the code and the host."""
 
     # --- lambda runner --------------------------------------------------------
     lambda_function_name: str | None = None
@@ -83,7 +87,9 @@ class Settings(BaseSettings):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value
 
-    @field_validator("rate_limit", "global_rate_limit", "client_ip_header", mode="before")
+    @field_validator(
+        "rate_limit", "global_rate_limit", "client_ip_header", "sandbox_runtime", mode="before"
+    )
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         if isinstance(value, str) and value.strip().lower() in {"", "none", "off", "0"}:

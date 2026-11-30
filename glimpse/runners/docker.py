@@ -107,6 +107,7 @@ class DockerRunner(Runner):
         self._stopped = True
         self._executor: ThreadPoolExecutor | None = None
         self._versions: dict[str, str] | None = None
+        self._runtime = settings.sandbox_runtime or "default"
         self._versions_lock = asyncio.Lock()
 
     # --- lifecycle ----------------------------------------------------------------
@@ -131,14 +132,16 @@ class DockerRunner(Runner):
             ) from None
         except DockerException as exc:
             raise RunnerError(f"cannot inspect sandbox image {image!r}: {exc}") from exc
+        self._runtime = await self._call(self._resolve_runtime)
         await self._sweep()
         self._stopped = False
         if self.settings.sandbox_pool_size > 0:
             self._refill_task = asyncio.create_task(self._refill_loop(), name="glimpse-refill")
         log.info(
-            "docker runner ready (image=%s pool=%d max_concurrency=%d queue=%d/%.1fs "
+            "docker runner ready (image=%s runtime=%s pool=%d max_concurrency=%d queue=%d/%.1fs "
             "threads=%d mem=%dMiB cpus=%s pids=%d)",
             image,
+            self._runtime,
             self.settings.sandbox_pool_size,
             self.settings.sandbox_max_concurrency,
             self.settings.sandbox_queue_size,
@@ -208,6 +211,7 @@ class DockerRunner(Runner):
             raise RunnerError(f"docker daemon unreachable: {exc}") from exc
         return {
             "image": self.settings.sandbox_image,
+            "runtime": self._runtime,
             "pool_ready": self._pool.qsize(),
             "pool_size": self.settings.sandbox_pool_size,
             "in_flight": self._gate.in_flight,
@@ -387,6 +391,29 @@ class DockerRunner(Runner):
 
     # --- blocking helpers (run on worker threads) ----------------------------------
 
+    def _resolve_runtime(self) -> str:
+        """The runtime sandboxes will use, refusing one the daemon does not know.
+
+        Docker only reports an unknown runtime when a container is created, which would
+        surface as a failed first request instead of a failed startup.
+        """
+        assert self._client is not None
+        try:
+            info = self._client.info()
+        except DockerException as exc:
+            raise RunnerError(f"cannot read the Docker daemon's runtimes: {exc}") from exc
+        wanted = self.settings.sandbox_runtime
+        if wanted is None:
+            return str(info.get("DefaultRuntime") or "runc")
+        registered = sorted(info.get("Runtimes") or {})
+        if wanted not in registered:
+            raise RunnerError(
+                f"sandbox runtime {wanted!r} is not registered with the Docker daemon "
+                f"(it has: {', '.join(registered) or 'none'}); install it or unset "
+                "GLIMPSE_SANDBOX_RUNTIME"
+            )
+        return wanted
+
     def _create_container(self) -> Container:
         assert self._client is not None
         s = self.settings
@@ -402,6 +429,7 @@ class DockerRunner(Runner):
             user=s.sandbox_user,
             working_dir=WORK,
             hostname="sandbox",
+            runtime=s.sandbox_runtime,
             network_mode="none",
             network_disabled=True,
             mem_limit=mem,

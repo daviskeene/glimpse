@@ -135,7 +135,7 @@ program that reads one line from stdin. `version` is `null` if the backend canno
 
 ```json
 {"status": "ok", "runner": "docker", "version": "1.0.0",
- "details": {"image": "glimpse-sandbox", "pool_ready": 4, "pool_size": 4, "in_flight": 0,
+ "details": {"image": "glimpse-sandbox", "runtime": "runc", "pool_ready": 4, "pool_size": 4, "in_flight": 0,
              "queued": 0, "max_concurrency": 4, "queue_size": 16, "queue_timeout_s": 2.0,
              "limits": {"memory_mb": 512, "cpus": 1.0, "pids": 128, "tmpfs_mb": 64, "network": "none"}}}
 ```
