@@ -54,6 +54,66 @@ ENV PATH="/opt/rust/bin:/usr/local/go/bin:/opt/kotlinc/bin:${PATH}" \
 
 RUN kotlinc -version && rustc --version
 
+# --- Pre-built JVM Dynamic CDS archives (javac + K2JVMCompiler) -----------------
+RUN <<'SH'
+set -eux
+mkdir -p /tmp/cds
+cat <<'EOF' > /tmp/cds/Warmup.java
+import java.io.*;
+import java.util.*;
+import java.util.regex.*;
+import java.util.stream.*;
+
+public class Warmup {
+    record Pair<A, B>(A first, B second) {}
+    public static void main(String[] args) throws Exception {
+        var list = List.of(1, 2, 3).stream()
+            .filter(n -> n > 0)
+            .map(n -> new Pair<>(n, switch (n) { case 1 -> "a"; default -> "b"; }))
+            .collect(Collectors.toList());
+        var m = Pattern.compile("\\d+").matcher(list.toString());
+        System.out.println(m.find() ? m.group() : new Scanner(System.in).hasNextLine());
+    }
+}
+EOF
+javac -J-XX:-UsePerfData -J-XX:+UseSerialGC -J-XX:TieredStopAtLevel=1 -J-Xmx256m \
+  -J-XX:ArchiveClassesAtExit=/opt/javac.jsa -proc:none -d /tmp/cds /tmp/cds/Warmup.java
+javac -J-XX:-UsePerfData -J-XX:+UseSerialGC -J-XX:TieredStopAtLevel=1 -J-Xmx256m \
+  -J-Xshare:on -J-XX:SharedArchiveFile=/opt/javac.jsa -proc:none -d /tmp/cds /tmp/cds/Warmup.java
+cat <<'EOF' > /tmp/cds/warmup.kt
+import kotlin.math.max
+
+data class PairItem<T>(val key: String, val value: T)
+sealed interface Outcome {
+    data class Ok(val sum: Int) : Outcome
+    object Empty : Outcome
+}
+
+fun main() {
+    val name = readLine()?.trim().takeUnless { it.isNullOrEmpty() } ?: "world"
+    val items = listOf(PairItem("a", 1), PairItem("b", 2))
+        .filter { it.value > 0 }
+        .map { it.copy(value = max(it.value, 1) * 2) }
+    val out: Outcome = if (items.isEmpty()) Outcome.Empty else Outcome.Ok(items.sumOf { it.value })
+    val label = when (out) {
+        is Outcome.Ok -> Regex("\\d+").find(out.sum.toString())?.value ?: "0"
+        Outcome.Empty -> "none"
+    }
+    println("hello, $name $label ${KotlinVersion.CURRENT}")
+}
+EOF
+java -XX:-UsePerfData -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xmx1024m -Xss2m \
+  -Xlog:cds=off -XX:ArchiveClassesAtExit=/opt/kotlinc.jsa \
+  -cp /opt/kotlinc/lib/kotlin-compiler.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+  -nowarn -no-reflect -d /tmp/cds/warmup.jar /tmp/cds/warmup.kt
+java -XX:-UsePerfData -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xmx384m -Xss2m \
+  -Xshare:on -XX:SharedArchiveFile=/opt/kotlinc.jsa \
+  -cp /opt/kotlinc/lib/kotlin-compiler.jar org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+  -nowarn -no-reflect -d /tmp/cds/verify.jar /tmp/cds/warmup.kt
+chmod a+r /opt/javac.jsa /opt/kotlinc.jsa
+rm -rf /tmp/cds
+SH
+
 # --- Python libraries available to user code ---------------------------------
 COPY sandbox/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
@@ -62,13 +122,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.
 ENV GOCACHE=/opt/gocache
 RUN set -eux; \
     mkdir -p /opt/gocache; \
-    HOME=/tmp GOPATH=/tmp/go go build \
-      fmt os io bufio bytes strings strconv sort math math/rand math/big math/bits \
-      errors time sync sync/atomic slices maps unicode unicode/utf8 regexp \
-      encoding/json encoding/binary encoding/hex encoding/base64 encoding/csv \
-      container/heap container/list container/ring context text/template text/tabwriter \
-      crypto/sha256 crypto/md5 crypto/sha1 hash/fnv hash/crc32 runtime/debug \
-      iter cmp; \
+    CGO_ENABLED=0 HOME=/tmp GOPATH=/tmp/go go build std; \
+    rm -rf /tmp/go; \
     chmod -R a+rX /opt/gocache
 
 # Go "trims" its cache once a day and aborts the build if it cannot rewrite

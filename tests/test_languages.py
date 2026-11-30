@@ -80,7 +80,7 @@ def test_render_substitutes_placeholders() -> None:
     lang = languages.BY_ID["go"]
     assert lang.compile is not None
     argv = languages.render(lang.compile, work="/w", tmp="/t", src="/w/main.go", out="/w/main")
-    assert argv == ["go", "build", "-o", "/w/main", "/w/main.go"]
+    assert argv == ["go", "build", "-ldflags=-s -w", "-o", "/w/main", "/w/main.go"]
     java = languages.BY_ID["java"]
     run = languages.render(
         java.run, work="/w", tmp="/t", src="/w/Solution.java", out="/w/main", stem="Solution"
