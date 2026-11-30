@@ -102,7 +102,9 @@ def create_app(settings: Settings | None = None, runner: Runner | None = None) -
 
     # Raw JSON is larger than the fields it carries (escapes can inflate ~6x worst case);
     # this guard is a DoS backstop, the precise limits are enforced after parsing.
-    max_body = 6 * (settings.max_code_bytes + settings.max_stdin_bytes) + 16384
+    max_body = (
+        6 * (settings.max_code_bytes + settings.max_stdin_bytes + settings.max_files_bytes) + 16384
+    )
     # Lets browsers show the full timing breakdown (connection phases and the
     # Server-Timing entries) for cross-origin calls, e.g. the demo's fetch in DevTools.
     timing_allow_origin = ", ".join(settings.cors_origins)

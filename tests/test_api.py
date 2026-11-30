@@ -192,7 +192,7 @@ def test_code_too_large(fake_runner: FakeRunner) -> None:
         assert response.json()["error"]["code"] == "stdin_too_large"
         response = client.post(
             "/v1/execute",
-            content=b"{" + b" " * 100_000 + b"}",
+            content=b"{" + b" " * 2_000_000 + b"}",
             headers={"content-type": "application/json"},
         )
         assert response.status_code == 413
@@ -522,3 +522,17 @@ def test_files_too_large(fake_runner: FakeRunner) -> None:
         assert response.status_code == 413
         assert response.json()["error"]["code"] == "files_too_large"
     assert fake_runner.calls == []
+
+
+def test_files_at_their_limit_pass_the_body_guard(client: TestClient) -> None:
+    """A request that fills the files allowance with text JSON must escape is still read."""
+    control = "\x01" * (200 * 1024)  # six bytes each once JSON-escaped
+    response = client.post(
+        "/v1/execute",
+        json={
+            "language": "python",
+            "code": "print(1)",
+            "files": [{"path": "a", "content": control}],
+        },
+    )
+    assert response.status_code == 200, response.text

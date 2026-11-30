@@ -76,7 +76,9 @@ def prepare_files(
     result: dict[str, str] = {}
     for path, content in files.items():
         check_file_path(path)
-        if path in taken or path.split("/", 1)[0] in _RESERVED_NAMES:
+        # The first segment is compared, so a file cannot turn one of those names into a
+        # directory (`main.py/x`) either.
+        if path.split("/", 1)[0] in taken:
             raise SourceFileError(f"file path is reserved for the run itself: {path!r}")
         result[path] = content
     for path in result:

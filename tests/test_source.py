@@ -144,11 +144,13 @@ def test_prepare_files_guards_the_run_s_own_files() -> None:
     assert prepare_files(java, prepared, {"Helper.java": "class Helper {}"}) == {
         "Helper.java": "class Helper {}"
     }
-    for path in ("Solution.java", "stdin", "stdin/x"):
+    for path in ("Solution.java", "Solution.java/x", "stdin", "stdin/x"):
         with pytest.raises(SourceFileError):
             prepare_files(java, prepared, {path: ""})
     c = BY_ID["c"]
     with pytest.raises(SourceFileError):
         prepare_files(c, prepare(c, "int main(){}"), {"main": ""})
+    with pytest.raises(SourceFileError):
+        prepare_files(c, prepare(c, "int main(){}"), {"main/x": ""})
     with pytest.raises(SourceFileError):
         prepare_files(c, prepare(c, "int main(){}"), {"lib": "", "lib/x.h": ""})
