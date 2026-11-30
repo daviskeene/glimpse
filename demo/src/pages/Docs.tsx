@@ -158,9 +158,9 @@ export default function Docs() {
         <header>
           <h1 className="text-[32px] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[40px]">API reference</h1>
           <p className="mt-4 max-w-2xl text-[17px] leading-[1.6] text-fg-2">
-            One endpoint runs code, one lists the languages and one reports health. A program that
-            fails still returns a result, and only a failure of the service itself is an error.
-            The live values on this page come from <Code>{API_URL}</Code>.
+            The quick-start examples below target{" "}
+            <Code>{API_URL}</Code>, and the server status, language versions and sandbox limits
+            shown on this page are fetched from it.
           </p>
         </header>
 
