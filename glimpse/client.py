@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from types import TracebackType
 from typing import Any
 
@@ -81,8 +82,16 @@ def _raise_for_error(response: httpx.Response) -> None:
     )
 
 
-def _execute_body(language: str, code: str, stdin: str, timeout_s: float | None) -> dict[str, Any]:
+def _execute_body(
+    language: str,
+    code: str,
+    stdin: str,
+    timeout_s: float | None,
+    files: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     body: dict[str, Any] = {"language": language, "code": code, "stdin": stdin}
+    if files:
+        body["files"] = [{"path": path, "content": content} for path, content in files.items()]
     if timeout_s is not None:
         body["timeout_s"] = timeout_s
     return body
@@ -113,10 +122,16 @@ class GlimpseClient:
         )
 
     def execute(
-        self, language: str, code: str, *, stdin: str = "", timeout_s: float | None = None
+        self,
+        language: str,
+        code: str,
+        *,
+        stdin: str = "",
+        timeout_s: float | None = None,
+        files: Mapping[str, str] | None = None,
     ) -> ExecuteResponse:
         response = self._request(
-            "POST", "/v1/execute", json=_execute_body(language, code, stdin, timeout_s)
+            "POST", "/v1/execute", json=_execute_body(language, code, stdin, timeout_s, files)
         )
         return ExecuteResponse.model_validate(response.json())
 
@@ -172,10 +187,16 @@ class AsyncGlimpseClient:
         )
 
     async def execute(
-        self, language: str, code: str, *, stdin: str = "", timeout_s: float | None = None
+        self,
+        language: str,
+        code: str,
+        *,
+        stdin: str = "",
+        timeout_s: float | None = None,
+        files: Mapping[str, str] | None = None,
     ) -> ExecuteResponse:
         response = await self._request(
-            "POST", "/v1/execute", json=_execute_body(language, code, stdin, timeout_s)
+            "POST", "/v1/execute", json=_execute_body(language, code, stdin, timeout_s, files)
         )
         return ExecuteResponse.model_validate(response.json())
 

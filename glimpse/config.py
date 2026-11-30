@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # --- request limits -------------------------------------------------------
     max_code_bytes: int = 64 * 1024
     max_stdin_bytes: int = 64 * 1024
+    max_files: int = 64
+    max_files_bytes: int = 256 * 1024
+    """Combined size of the extra files in one request."""
     max_output_bytes: int = 64 * 1024
     default_timeout_s: float = 10.0
     max_timeout_s: float = 30.0

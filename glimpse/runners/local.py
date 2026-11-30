@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import subprocess
+from collections.abc import Mapping
 from typing import Any
 
 from ..config import Settings
@@ -32,13 +33,20 @@ class UnsafeLocalRunner(Runner):
         )
 
     async def execute(
-        self, language: Language, code: str, *, stdin: str, timeout_s: float
+        self,
+        language: Language,
+        code: str,
+        *,
+        stdin: str,
+        timeout_s: float,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
         return await asyncio.to_thread(
             execute_local,
             language,
             code,
             stdin=stdin,
+            files=files,
             timeout_s=timeout_s,
             max_output_bytes=self.settings.max_output_bytes,
         )

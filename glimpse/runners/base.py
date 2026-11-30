@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import abc
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from ..execution import ExecutionResult
@@ -29,9 +30,18 @@ class Runner(abc.ABC):
 
     @abc.abstractmethod
     async def execute(
-        self, language: Language, code: str, *, stdin: str, timeout_s: float
+        self,
+        language: Language,
+        code: str,
+        *,
+        stdin: str,
+        timeout_s: float,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
-        """Run ``code``. Program failures are *results*; backend failures raise ``RunnerError``."""
+        """Run ``code``, with ``files`` written beside it first.
+
+        Program failures are *results*; backend failures raise ``RunnerError``.
+        """
 
     async def health(self) -> dict[str, Any]:
         """Backend-specific status for ``GET /health``. Raise ``RunnerError`` if unhealthy."""

@@ -467,3 +467,58 @@ def test_lifespan_stops_runner(fake_runner: FakeRunner, settings: object) -> Non
         assert fake_runner.started
         assert not fake_runner.stopped
     assert fake_runner.stopped
+
+
+def test_execute_passes_extra_files_to_the_runner(
+    client: TestClient, fake_runner: FakeRunner
+) -> None:
+    response = client.post(
+        "/v1/execute",
+        json={
+            "language": "python",
+            "code": "import util",
+            "files": [
+                {"path": "util.py", "content": "X = 1"},
+                {"path": "data/in.txt", "content": ""},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert fake_runner.calls[-1]["files"] == {"util.py": "X = 1", "data/in.txt": ""}
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        [{"path": "../x.py", "content": ""}],
+        [{"path": "main.py", "content": ""}],
+        [{"path": "a.py", "content": ""}, {"path": "a.py", "content": ""}],
+    ],
+)
+def test_unusable_file_paths_are_422(
+    client: TestClient, fake_runner: FakeRunner, files: list[dict[str, str]]
+) -> None:
+    response = client.post(
+        "/v1/execute", json={"language": "python", "code": "print(1)", "files": files}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_files"
+    assert fake_runner.calls == []
+
+
+def test_files_too_large(fake_runner: FakeRunner) -> None:
+    settings = make_settings(max_files=2, max_files_bytes=10)
+    with TestClient(create_app(settings, runner=fake_runner)) as client:
+        too_many = [{"path": f"f{i}.txt", "content": ""} for i in range(3)]
+        response = client.post(
+            "/v1/execute", json={"language": "python", "code": "x", "files": too_many}
+        )
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] == "files_too_large"
+        response = client.post(
+            "/v1/execute",
+            json={"language": "python", "code": "x", "files": [{"path": "a", "content": "y" * 11}]},
+        )
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] == "files_too_large"
+    assert fake_runner.calls == []

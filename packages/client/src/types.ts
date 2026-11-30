@@ -10,6 +10,11 @@ export interface ExecuteRequest {
   code: string;
   /** Data made available on standard input. */
   stdin?: string;
+  /**
+   * Extra text files written next to the program before it runs: modules it imports,
+   * headers it includes, data it reads. `code` is still the entry point.
+   */
+  files?: { path: string; content: string }[];
   /** Wall-clock limit for the run phase in seconds; clamped to the server's maximum. */
   timeout_s?: number;
 }

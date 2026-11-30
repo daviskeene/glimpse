@@ -8,6 +8,7 @@ calls :func:`prepare` so the fixes apply identically to Docker, Lambda and local
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .languages import Language
@@ -31,6 +32,59 @@ class PreparedSource:
     filename: str
     code: str
     stem: str
+
+
+class SourceFileError(ValueError):
+    """An extra file cannot be placed in the sandbox (bad path or a name the run needs)."""
+
+
+MAX_FILE_PATH_CHARS = 255
+MAX_FILE_PATH_DEPTH = 8
+# No leading dot or dash: that rules out `.`, `..`, hidden files (the runners keep their
+# scratch space in `.tmp`) and names a tool could mistake for an option.
+_PATH_SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
+# The Docker runner stores the program's standard input next to the source.
+_RESERVED_NAMES = frozenset({"stdin"})
+
+
+def check_file_path(path: str) -> None:
+    """Raise :class:`SourceFileError` unless ``path`` is plain and relative (``pkg/util.py``)."""
+    if not path or len(path) > MAX_FILE_PATH_CHARS:
+        raise SourceFileError(f"file path must be 1-{MAX_FILE_PATH_CHARS} characters: {path!r}")
+    segments = path.split("/")
+    if len(segments) > MAX_FILE_PATH_DEPTH:
+        raise SourceFileError(f"file path is nested deeper than {MAX_FILE_PATH_DEPTH}: {path!r}")
+    for segment in segments:
+        if not _PATH_SEGMENT.match(segment):
+            raise SourceFileError(
+                f"file path must be relative, use `/` and contain only letters, digits, "
+                f"`.`, `_` and `-` (no leading `.` or `-`): {path!r}"
+            )
+
+
+def prepare_files(
+    language: Language, prepared: PreparedSource, files: Mapping[str, str] | None
+) -> dict[str, str]:
+    """Validate the extra files that are written next to the program.
+
+    They may not replace the program itself, the compiled artifact or the runner's own
+    files, and one path may not be both a file and a directory of another.
+    """
+    if not files:
+        return {}
+    taken = {prepared.filename, language.artifact or "main"} | _RESERVED_NAMES
+    result: dict[str, str] = {}
+    for path, content in files.items():
+        check_file_path(path)
+        if path in taken or path.split("/", 1)[0] in _RESERVED_NAMES:
+            raise SourceFileError(f"file path is reserved for the run itself: {path!r}")
+        result[path] = content
+    for path in result:
+        parts = path.split("/")
+        for depth in range(1, len(parts)):
+            if "/".join(parts[:depth]) in result:
+                raise SourceFileError(f"{path!r} is nested under another file")
+    return result
 
 
 def normalize(code: str) -> str:

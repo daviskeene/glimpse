@@ -19,7 +19,7 @@ import functools
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -39,7 +39,7 @@ from ..execution import (
     decode_output,
 )
 from ..languages import LANGUAGES, Language, render, render_env
-from ..source import prepare
+from ..source import prepare, prepare_files
 from .admission import AdmissionGate
 from .base import Runner, parse_version_output
 
@@ -227,7 +227,13 @@ class DockerRunner(Runner):
     # --- execution ----------------------------------------------------------------
 
     async def execute(
-        self, language: Language, code: str, *, stdin: str, timeout_s: float
+        self,
+        language: Language,
+        code: str,
+        *,
+        stdin: str,
+        timeout_s: float,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
         if self._client is None or self._stopped:
             raise RunnerError("docker runner is not running")
@@ -255,6 +261,7 @@ class DockerRunner(Runner):
                             timeout_s,
                             progress,
                             timings,
+                            files,
                         ),
                         timeout=budget,
                     )
@@ -445,11 +452,13 @@ class DockerRunner(Runner):
         timeout_s: float,
         progress: _Progress | None = None,
         timings: dict[str, int] | None = None,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
         """Upload, compile, run (on a worker thread). Phase wall times land in ``timings``."""
         progress = progress or _Progress()
         timings = timings if timings is not None else {}
         prepared = prepare(language, code)
+        extra = prepare_files(language, prepared, files)
         src = f"{WORK}/{prepared.filename}"
         out = f"{WORK}/{language.artifact or 'main'}"
         stem = prepared.stem
@@ -457,7 +466,11 @@ class DockerRunner(Runner):
         started = time.monotonic()
         self._upload(
             container,
-            {prepared.filename: prepared.code.encode("utf-8"), "stdin": stdin.encode("utf-8")},
+            {
+                **{path: content.encode("utf-8") for path, content in extra.items()},
+                prepared.filename: prepared.code.encode("utf-8"),
+                "stdin": stdin.encode("utf-8"),
+            },
         )
         timings["upload"] = _ms(time.monotonic() - started)
 
@@ -552,6 +565,9 @@ class DockerRunner(Runner):
             env[f"GLIMPSE_F{idx}"] = chunk
             env[f"GLIMPSE_T{idx}"] = target
             op = ">>" if append else ">"
+            if not append:
+                # Files may sit in subdirectories that do not exist yet.
+                script.append(f'mkdir -p "${{GLIMPSE_T{idx}%/*}}"')
             script.append(f'printf %s "${{GLIMPSE_F{idx}}}" | base64 -d {op} "${{GLIMPSE_T{idx}}}"')
         exec_id = api.exec_create(
             container.id,

@@ -57,6 +57,7 @@ Full reference: [docs/api.md](docs/api.md) (or `/docs` on a running server).
 | `language`  | string | id or Markdown-fence alias: `python`/`py`, `javascript`/`js`, `typescript`/`ts`, `bash`/`sh`, `c`, `cpp`/`c++`, `rust`/`rs`, `go`, `java`, `kotlin`/`kt` |
 | `code`      | string | ≤ 64 KiB. BOM/CRLF are normalised; Java package declarations are removed and files are named after the public class; Go's package clause is rewritten to `main`. |
 | `stdin`     | string | optional, ≤ 64 KiB                                                    |
+| `files`     | array  | optional `{path, content}` text files written next to the program (modules, headers, data); ≤ 64 files, ≤ 256 KiB in total. `code` stays the entry point. |
 | `timeout_s` | number | optional, ≥ 1, clamped to the server's max (default 30); wall-clock limit for the run phase (default 10) |
 
 Response (`200`):
@@ -81,7 +82,8 @@ Only failures *of the service* use error status codes, always shaped as
 | 400    | `unsupported_language`              | unknown language id/alias (message lists them)   |
 | 401    | `unauthorized`                      | API keys are configured and none/invalid given   |
 | 411    | `length_required`                   | `POST` without a `Content-Length` header         |
-| 413    | `code_too_large`, `stdin_too_large`, `payload_too_large` | size limits                 |
+| 413    | `code_too_large`, `stdin_too_large`, `files_too_large`, `payload_too_large` | size limits |
+| 422    | `invalid_files`                                          | a file path that cannot be used |
 | 422    | `validation_error`                  | malformed request (`details` lists the fields)   |
 | 429    | `rate_limited`                      | per-client limit hit; honour `Retry-After`       |
 | 503    | `no_capacity`                       | all sandboxes busy; honour `Retry-After`         |

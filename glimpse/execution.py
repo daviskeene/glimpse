@@ -18,12 +18,12 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import IO, Any, Literal
 
 from .languages import Language, render, render_env
-from .source import prepare
+from .source import prepare, prepare_files
 
 Phase = Literal["compile", "run"]
 
@@ -227,6 +227,7 @@ def execute_local(
     code: str,
     *,
     stdin: str = "",
+    files: Mapping[str, str] | None = None,
     timeout_s: float = 10.0,
     compile_timeout_s: float | None = None,
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
@@ -235,13 +236,23 @@ def execute_local(
 ) -> ExecutionResult:
     """Compile (if needed) and run ``code`` as a subprocess in a throwaway directory.
 
+    ``files`` are written next to the program first (see :func:`glimpse.source.prepare_files`,
+    which raises ``SourceFileError`` for paths that cannot be used).
+
     The caller is responsible for the isolation boundary around this function.
     """
+    prepared = prepare(language, code)
+    extra = prepare_files(language, prepared, files)
     work = tempfile.mkdtemp(prefix="glimpse-", dir=base_dir)
     try:
         tmp = os.path.join(work, ".tmp")
         os.mkdir(tmp)
-        prepared = prepare(language, code)
+        for path, content in extra.items():
+            target = os.path.join(work, *path.split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            # newline="" keeps data files byte-for-byte as they were sent.
+            with open(target, "w", encoding="utf-8", newline="") as fh:
+                fh.write(content)
         src = os.path.join(work, prepared.filename)
         out = os.path.join(work, language.artifact or "main")
         stem = prepared.stem

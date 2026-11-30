@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pytest
@@ -44,11 +44,23 @@ class FakeRunner(Runner):
         self.stopped = True
 
     async def execute(
-        self, language: Language, code: str, *, stdin: str, timeout_s: float
+        self,
+        language: Language,
+        code: str,
+        *,
+        stdin: str,
+        timeout_s: float,
+        files: Mapping[str, str] | None = None,
     ) -> ExecutionResult:
-        self.calls.append(
-            {"language": language.id, "code": code, "stdin": stdin, "timeout_s": timeout_s}
-        )
+        call: dict[str, Any] = {
+            "language": language.id,
+            "code": code,
+            "stdin": stdin,
+            "timeout_s": timeout_s,
+        }
+        if files:
+            call["files"] = dict(files)
+        self.calls.append(call)
         if self.fail_with is not None:
             raise self.fail_with
         result = ExecutionResult(**self.result.to_dict())
